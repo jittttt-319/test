@@ -1,0 +1,223 @@
+-- ============================================
+-- UNIVERSITY STUDENT RECORDS DATABASE SCHEMA
+-- ============================================
+
+-- ============================================
+-- 1. USERS TABLE (Applicant Records & Login)
+-- ============================================
+
+CREATE TABLE users (
+    user_id INT PRIMARY KEY AUTO_INCREMENT,
+    application_number VARCHAR(50) UNIQUE NOT NULL,
+    username VARCHAR(100) UNIQUE NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
+    first_name VARCHAR(100) NOT NULL,
+    last_name VARCHAR(100) NOT NULL,
+    email VARCHAR(255) UNIQUE NOT NULL,
+    phone_number VARCHAR(20),
+    date_of_birth DATE NOT NULL,
+    address TEXT,
+    city VARCHAR(100),
+    state VARCHAR(100),
+    country VARCHAR(100),
+    is_active BOOLEAN DEFAULT TRUE,
+    last_login TIMESTAMP NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_application_number (application_number),
+    INDEX idx_username (username),
+    INDEX idx_email (email)
+);
+
+-- ============================================
+-- 2. FACULTIES TABLE (University Faculties)
+-- ============================================
+
+CREATE TABLE faculties (
+    faculty_id INT PRIMARY KEY AUTO_INCREMENT,
+    faculty_name VARCHAR(200) UNIQUE NOT NULL,
+    faculty_code VARCHAR(20) UNIQUE NOT NULL,
+    dean_name VARCHAR(200),
+    contact_email VARCHAR(255),
+    contact_phone VARCHAR(20),
+    building_location VARCHAR(200),
+    is_active BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_faculty_code (faculty_code)
+);
+
+-- ============================================
+-- 3. ADMINS TABLE (Admin Users & Access)
+-- ============================================
+
+CREATE TABLE admins (
+    admin_id INT PRIMARY KEY AUTO_INCREMENT,
+    username VARCHAR(100) UNIQUE NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
+    first_name VARCHAR(100) NOT NULL,
+    last_name VARCHAR(100) NOT NULL,
+    email VARCHAR(255) UNIQUE NOT NULL,
+    role VARCHAR(50) DEFAULT 'admin',
+    faculty_id INT,
+    is_active BOOLEAN DEFAULT TRUE,
+    last_login TIMESTAMP NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (faculty_id) REFERENCES faculties(faculty_id) ON DELETE SET NULL,
+    INDEX idx_username (username),
+    INDEX idx_email (email),
+    INDEX idx_faculty_id (faculty_id)
+);
+
+-- ============================================
+-- 4. PROGRAMS TABLE (Available Programs)
+-- ============================================
+
+CREATE TABLE programs (
+    program_id INT PRIMARY KEY AUTO_INCREMENT,
+    program_name VARCHAR(200) NOT NULL,
+    program_code VARCHAR(50) UNIQUE NOT NULL,
+    faculty_id INT NOT NULL,
+    degree_level ENUM('undergraduate', 'graduate', 'doctoral') NOT NULL,
+    duration_years INT,
+    description TEXT,
+    is_active BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (faculty_id) REFERENCES faculties(faculty_id) ON DELETE CASCADE,
+    INDEX idx_program_code (program_code),
+    INDEX idx_faculty_id (faculty_id)
+);
+
+-- ============================================
+-- 5. APPLICATIONS TABLE (Admission Status)
+-- ============================================
+
+CREATE TABLE applications (
+    application_id INT PRIMARY KEY AUTO_INCREMENT,
+    user_id INT NOT NULL,
+    program_id INT NOT NULL,
+    application_status ENUM('pending', 'under_review', 'accepted', 'rejected') DEFAULT 'pending',
+    application_date DATE NOT NULL,
+    admission_year INT NOT NULL,
+    reviewed_by INT,
+    notes TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+    FOREIGN KEY (program_id) REFERENCES programs(program_id) ON DELETE CASCADE,
+    FOREIGN KEY (reviewed_by) REFERENCES admins(admin_id) ON DELETE SET NULL,
+    INDEX idx_user_id (user_id),
+    INDEX idx_program_id (program_id),
+    INDEX idx_reviewed_by (reviewed_by),
+    INDEX idx_status (application_status)
+);
+
+-- ============================================
+-- 6. PAYMENTS TABLE (Application Fees & Tuition)
+-- ============================================
+
+CREATE TABLE payments (
+    payment_id INT PRIMARY KEY AUTO_INCREMENT,
+    user_id INT NOT NULL,
+    application_id INT,
+    payment_type ENUM('application_fee', 'tuition', 'deposit', 'other') NOT NULL,
+    amount DECIMAL(10,2) NOT NULL,
+    payment_status ENUM('pending', 'completed', 'failed', 'refunded') DEFAULT 'pending',
+    payment_method VARCHAR(50),
+    transaction_id VARCHAR(100) UNIQUE,
+    payment_date TIMESTAMP NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+    FOREIGN KEY (application_id) REFERENCES applications(application_id) ON DELETE SET NULL,
+    INDEX idx_user_id (user_id),
+    INDEX idx_application_id (application_id),
+    INDEX idx_payment_status (payment_status),
+    INDEX idx_transaction_id (transaction_id)
+);
+
+-- ============================================
+-- 7. DOCUMENTS TABLE (Student Documents)
+-- ============================================
+
+CREATE TABLE documents (
+    document_id INT PRIMARY KEY AUTO_INCREMENT,
+    user_id INT NOT NULL,
+    document_type ENUM('transcript', 'certificate', 'id_proof', 'recommendation', 'essay', 'other') NOT NULL,
+    document_name VARCHAR(255) NOT NULL,
+    file_path VARCHAR(500) NOT NULL,
+    file_size_kb INT,
+    upload_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    verification_status ENUM('pending', 'verified', 'rejected') DEFAULT 'pending',
+    verified_by INT,
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+    FOREIGN KEY (verified_by) REFERENCES admins(admin_id) ON DELETE SET NULL,
+    INDEX idx_user_id (user_id),
+    INDEX idx_verified_by (verified_by),
+    INDEX idx_verification_status (verification_status)
+);
+
+-- ============================================
+-- 8. STAFF TABLE (Teaching Staff / Faculty Members)
+-- ============================================
+
+CREATE TABLE staff (
+    staff_id INT PRIMARY KEY AUTO_INCREMENT,
+    faculty_id INT NOT NULL,
+    first_name VARCHAR(100) NOT NULL,
+    last_name VARCHAR(100) NOT NULL,
+    email VARCHAR(255) UNIQUE NOT NULL,
+    phone_number VARCHAR(20),
+    position VARCHAR(100),
+    specialization VARCHAR(200),
+    office_location VARCHAR(200),
+    is_active BOOLEAN DEFAULT TRUE,
+    hire_date DATE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (faculty_id) REFERENCES faculties(faculty_id) ON DELETE CASCADE,
+    INDEX idx_faculty_id (faculty_id),
+    INDEX idx_email (email)
+);
+
+-- ============================================
+-- 9. DEPARTMENTS TABLE (Administrative/Service Departments)
+-- ============================================
+
+CREATE TABLE departments (
+    department_id INT PRIMARY KEY AUTO_INCREMENT,
+    department_name VARCHAR(200) UNIQUE NOT NULL,
+    department_code VARCHAR(20) UNIQUE NOT NULL,
+    contact_email VARCHAR(255),
+    contact_phone VARCHAR(20),
+    office_location VARCHAR(200),
+    description TEXT,
+    is_active BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_department_code (department_code)
+);
+
+-- ============================================
+-- 10. ENROLLED_STUDENTS TABLE (Enrolled Students After Payment)
+-- ============================================
+
+CREATE TABLE enrolled_students (
+    enrollment_id INT PRIMARY KEY AUTO_INCREMENT,
+    user_id INT UNIQUE NOT NULL,
+    application_id INT NOT NULL,
+    program_id INT NOT NULL,
+    student_number VARCHAR(50) UNIQUE NOT NULL,
+    enrollment_status ENUM('active', 'inactive', 'graduated', 'withdrawn') DEFAULT 'active',
+    enrollment_date DATE NOT NULL,
+    expected_graduation_date DATE,
+    tuition_paid BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+    FOREIGN KEY (application_id) REFERENCES applications(application_id) ON DELETE CASCADE,
+    FOREIGN KEY (program_id) REFERENCES programs(program_id) ON DELETE CASCADE,
+    INDEX idx_user_id (user_id),
+    INDEX idx_program_id (program_id),
+    INDEX idx_student_number (student_number),
+    INDEX idx_enrollment_status (enrollment_status)
+);
+
+-- ============================================
+-- END OF SCHEMA
+-- ============================================
